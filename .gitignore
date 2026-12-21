@@ -1,0 +1,16 @@
+# Generated data and Delta tables never go in git
+data/
+spark-warehouse/
+metastore_db/
+derby.log
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+.ipynb_checkpoints/
+
+# Personal working notes for the AI pair-programming sessions (kept local)
+CLAUDE.md
+
+# Personal Databricks learning scratchpad (kept local)
+databricks/00_learning.py

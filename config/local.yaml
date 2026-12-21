@@ -1,0 +1,21 @@
+env: local
+
+paths:
+  # Relative paths are resolved against the repo root by the config loader.
+  landing: data/landing     # synthetic source files land here 
+  bronze: data/bronze
+  silver: data/silver
+  gold: data/gold
+  control: data/control     # watermark + audit tables
+
+spark:
+  app_name: healthcare-data-platform
+  master: local[*]
+  driver_memory: 2g
+  shuffle_partitions: 4
+  timezone: UTC
+  bind_address: 127.0.0.1
+
+gold:
+  dim_date_start: "2024-01-01"
+  dim_date_end: "2027-12-31"

@@ -1,0 +1,89 @@
+# Metadata for every source dataset. The ingestion and Silver code read this
+# file instead of having per-table logic. Adding a dataset = adding an entry here.
+#
+# Keys:
+#   source.dir       folder under paths.landing; each batch is a subfolder (batch_001, ...)
+#   source.format    any format spark.read understands (csv, json, ...)
+#   source.options   passed straight to spark.read.options(...)
+#   primary_key      business key: one Silver row per key (used by dedupe + MERGE)
+#   version_column   which row is newer when the same key arrives more than once
+#   schema           column -> Spark SQL type. Bronze reads every column as string;
+#                    Silver casts to these types. Column order = Bronze column order.
+#   clean.uppercase  (optional) columns to upper-case in Silver. Every string is
+#                    also trimmed, and '' becomes NULL.
+#   dq_rules         checked in Silver. A row failing any rule goes to quarantine.
+#                    Rules: not_null, non_negative, allowed_values, references, valid_npi.
+#                    A value that can't be cast to its schema type also fails.
+#
+# claims, members and providers go through Bronze + Silver (members and providers
+# feed the SCD2 dimensions in Gold). policies and payments are added in Phase 4.
+
+claims:
+  source:
+    dir: claims
+    format: json            # JSON lines: one object per line
+    options: {}
+  primary_key: [claim_id]
+  version_column: last_updated_ts
+  schema:
+    claim_id: string
+    member_id: string
+    provider_id: string
+    policy_id: string
+    service_date: date
+    submitted_date: date
+    diagnosis_code: string
+    procedure_code: string
+    billed_amount: decimal(12,2)   # decimal, not double: money must not pick up float rounding
+    paid_amount: decimal(12,2)
+    status: string
+    denial_reason: string
+    last_updated_ts: timestamp
+  clean:
+    uppercase: [status]     # ' paid' / 'Pending ' are fixable, not invalid (D8)
+  dq_rules:
+    - {rule: not_null, columns: [claim_id, member_id, provider_id, billed_amount, status, last_updated_ts]}
+    - {rule: non_negative, columns: [billed_amount, paid_amount]}
+    - {rule: allowed_values, column: status, values: [PENDING, PAID, DENIED]}
+    - {rule: references, column: member_id, dataset: members, ref_column: member_id}
+    - {rule: references, column: provider_id, dataset: providers, ref_column: provider_id}
+
+members:
+  source:
+    dir: members
+    format: csv
+    options: {header: "true", enforceSchema: "false"}   # see D14: check header names
+  primary_key: [member_id]
+  version_column: last_updated_ts
+  schema:
+    member_id: string
+    first_name: string
+    last_name: string
+    date_of_birth: date
+    gender: string
+    city: string
+    state: string
+    zip_code: string          # string, not int: US zips can start with 0 (e.g. 02139)
+    last_updated_ts: timestamp
+  dq_rules:
+    - {rule: not_null, columns: [member_id, last_updated_ts]}
+    - {rule: allowed_values, column: gender, values: [F, M, U]}
+
+providers:
+  source:
+    dir: providers
+    format: csv
+    options: {header: "true", enforceSchema: "false"}   # see D14: check header names
+  primary_key: [provider_id]
+  version_column: last_updated_ts
+  schema:
+    provider_id: string
+    npi: string               # an identifier, not a number you do maths on
+    provider_name: string
+    specialty: string
+    city: string
+    state: string
+    last_updated_ts: timestamp
+  dq_rules:
+    - {rule: not_null, columns: [provider_id, npi, last_updated_ts]}
+    - {rule: valid_npi, column: npi}   # 10 digits + correct check digit (Luhn)

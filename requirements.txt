@@ -1,0 +1,9 @@
+# Versions verified together on 2026-11-01 (pip check: no broken requirements).
+# pyspark is held at 4.2.0 because delta-spark 4.4.1 requires pyspark<=4.2.0
+# and its JVM jar is compiled against spark-sql 4.2.0.
+pyspark==4.2.0
+delta-spark==4.4.1
+py4j==0.10.9.9
+Faker==40.44.0
+PyYAML==6.0.3
+pytest==9.2.0
