@@ -1,4 +1,9 @@
 # Databricks notebook source
+# MAGIC %md
+# MAGIC Loads raw CSV batches from the landing volume into Bronze Delta tables (all columns as string, plus _ingest_ts, _batch_id, _source_file). Skips batches already loaded.
+
+# COMMAND ----------
+
 from pyspark.sql import functions as F
 from pyspark.sql.types import StructType, StructField, StringType
 
