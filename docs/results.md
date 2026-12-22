@@ -82,3 +82,53 @@ How these tie back to the manifests and to Silver:
   The 2 invalid-NPI providers are quarantined in Silver, so they never reach the dimension.
 - dim_date: 1,461 days (2024-01-01 to 2027-12-31) + 1 Unknown row. Same as the local build.
 - fact_claims: 6,000 = Silver claims (one row per claim, latest status), as the Gold reconciliation requires.
+
+## Batch 3: second incremental batch (run 2026-12-22, local)
+
+`python -m data_generator.generate --only-batch 3` wrote only `batch_003` files. The MD5 of every
+batch_001 and batch_002 file (and their manifests) was the same before and after.
+
+| Dataset | Bronze in | Quarantined | Duplicates removed | Merged | Inserted | Updated | Ignored (not newer) |
+|---|---|---|---|---|---|---|---|
+| claims | 423 | 10 | 10 | 403 | 300 | 100 | 3 |
+| members | 50 | 0 | 0 | 50 | 30 | 20 | 0 |
+| providers | 8 | 0 | 0 | 8 | 5 | 3 | 0 |
+
+How these tie back to the manifest (`batch_003.json`):
+- claims: 423 = 100 settlements + 300 new + 10 exact duplicates + 3 stale resends + 10 defects.
+  100 updated = 88 PENDING→PAID + 12 PENDING→DENIED. 3 ignored = the 3 stale resends.
+- members: 20 updated = 5 who also moved in batch 2 (now 3 versions in Bronze) + 15 first-time moves.
+- Rerun of Bronze batch_003: skipped (already loaded). Rerun of Silver: "nothing new in Bronze".
+
+### batch_003 quarantine vs planted defects (`check_quarantine --batch batch_003`, PASSED)
+| Reason | Planted | Quarantined |
+|---|---|---|
+| claim_id: is null | 1 | 1 |
+| member_id: is null | 2 | 2 |
+| provider_id: is null | 1 | 1 |
+| member_id: not found in members | 2 | 2 |
+| billed_amount: is negative | 2 | 2 |
+| status: not an allowed value | 2 | 2 |
+| **Total** | **10** | **10** |
+
+`check_quarantine --batch batch_002` still passes (45/45): batch 3 didn't touch batch 2's quarantine.
+
+### `scripts/check_silver.py` after batch 3 (19/19 OK)
+| Check | Expected | Actual |
+|---|---|---|
+| total claims in Silver | 6,300 | 6,300 |
+| duplicate claim_ids | 0 | 0 |
+| batch-3 settlements now PAID | 88 | 88 |
+| batch-3 settlements now DENIED | 12 | 12 |
+| new claims from batch 3 | 300 | 300 |
+| batch-3 stale resends still settled | 3 | 3 |
+| members in Silver | 1,130 | 1,130 |
+| members updated by batch 2 (still on that version) | 45 | 45 |
+| members updated by batch 3 | 20 | 20 |
+| members with 3 versions in Bronze | 5 | 5 |
+| providers in Silver | 115 | 115 |
+| providers updated by batch 3 | 3 | 3 |
+
+The batch-1/batch-2 checks (277 PAID, 75 DENIED, 1,000 new, 5 stale) are unchanged.
+45 = batch 2's 50 movers minus the 5 who moved again in batch 3.
+Test suite: 38 passed (127.6s).

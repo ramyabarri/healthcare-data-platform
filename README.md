@@ -79,6 +79,16 @@ python -m scripts.check_silver        # ends with SILVER CHECK PASSED
 python -m pytest -q
 ```
 
+Optional third batch (more address changes, settlements and defects; batches 1 and 2 stay unchanged):
+
+```bash
+python -m data_generator.generate --only-batch 3
+python -m pipelines.run_bronze --batch batch_003
+python -m pipelines.run_silver
+python -m scripts.check_quarantine --batch batch_003   # ends with QUARANTINE CHECK PASSED
+python -m scripts.check_silver                         # adds the batch-3 checks
+```
+
 ## Design Decisions
 
 Every design choice, the alternatives considered and the trade-offs are in [docs/design_decisions.md](docs/design_decisions.md). Measured numbers are in [docs/results.md](docs/results.md).
